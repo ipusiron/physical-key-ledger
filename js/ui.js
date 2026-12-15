@@ -281,6 +281,27 @@ async function rerenderAll() {
   renderKeysTable();
 }
 
+// A second submit can arrive before IndexedDB has committed the first write.
+// Keep the fields stable and prevent Escape from reopening a pending form.
+function bindDialogSubmit(form, save) {
+  const dialog = form.closest("dialog");
+  dialog.addEventListener("cancel", (event) => {
+    if (form.inert) event.preventDefault();
+  });
+  form.addEventListener("submit", async (event) => {
+    event.preventDefault();
+    if (form.inert || !dialog.open) return;
+    const active = document.activeElement;
+    form.inert = true;
+    try {
+      await save();
+    } finally {
+      form.inert = false;
+      if (dialog.open && form.contains(active)) active.focus();
+    }
+  });
+}
+
 // ============ Key modal ============
 // Fields are reached through form.elements so that an <input name="id">
 // cannot shadow a DOM property of the form itself.
@@ -611,8 +632,7 @@ window.addEventListener("DOMContentLoaded", async () => {
   });
 
   // Key modal: save/delete
-  els.formKey.addEventListener("submit", async (e) => {
-    e.preventDefault();
+  bindDialogSubmit(els.formKey, async () => {
     const f = els.formKey;
     const value = (name) => field(f, name).value;
     const category = value("category");
@@ -674,11 +694,9 @@ window.addEventListener("DOMContentLoaded", async () => {
   els.btnQrDownload.addEventListener("click", downloadQrPng);
 
   // Loan modal submit
-  els.formLoan.addEventListener("submit", async (e) => {
-    e.preventDefault();
+  bindDialogSubmit(els.formLoan, async () => {
     const f = els.formLoan;
     const borrower = field(f, "borrower").value.trim();
-    if (!borrower) return alert("借主識別子を入力してください。");
     const dueAt = fromLocalDatetime(field(f, "dueAt").value);
     const uuid = els.formLoan.dataset.uuid;
     try {
@@ -691,8 +709,7 @@ window.addEventListener("DOMContentLoaded", async () => {
   });
 
   // Return modal submit
-  els.formReturn.addEventListener("submit", async (e) => {
-    e.preventDefault();
+  bindDialogSubmit(els.formReturn, async () => {
     const uuid = els.formReturn.dataset.uuid;
     try {
       await returnLoanByKeyUuid(uuid, field(els.formReturn, "inNotes").value.trim());

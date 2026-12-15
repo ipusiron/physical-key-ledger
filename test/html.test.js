@@ -104,3 +104,11 @@ test("ダイアログの閉じるボタンはdata属性で結ぶ", () => {
 test("検索エンジンから隠す指定をしていない", () => {
   assert.equal(meta("robots"), null, "robots の noindex は外す（公開ツールのため）");
 });
+
+test("ledger writes use the dialog submit guard and shared loan validation", () => {
+  const ui = readFileSync(join(ROOT, "js/ui.js"), "utf8");
+  for (const form of ["Key", "Loan", "Return"]) {
+    assert.ok(ui.includes("bindDialogSubmit(els.form" + form + ","));
+  }
+  assert.doesNotMatch(ui, /if \(!borrower\) return alert/);
+});
